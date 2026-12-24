@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalFitLLM — Find Local LLMs That Fit Your Hardware</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html.dark {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+    /* Drawer slide transition */
+    #detailDrawer {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #drawerBackdrop {
+      transition: opacity 0.2s ease;
+    }
+    /* Smooth range slider */
+    input[type="range"] {
+      accent-color: #6366f1;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen transition-colors duration-200">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/25 shrink-0">
+          <i data-lucide="cpu" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">LocalFit<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 align-middle">LLM</span></h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
+              Hardware Advisor
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:block">
+            Estimate which open-weight LLMs fit your GPU, RAM, CPU &amp; storage before downloading
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="resetBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Reset</span>
+        </button>
+        <button id="themeToggle" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Hardware Configuration + Smart Suggestions Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Hardware Controls (8 cols) -->
+      <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-500"></i>
+            <h2 class="text-sm font-semibold tracking-tight">Your Hardware Profile</h2>
+          </div>
+          <div id="backendBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono-num">
+            CUDA · 8 GB VRAM
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- GPU Preset -->
+          <div class="sm:col-span-2 lg:col-span-2">
+            <label for="gpuSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">GPU Preset</label>
+            <select id="gpuSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+
+          <!-- Custom VRAM Override -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="vramInput" class="text-xs font-medium text-slate-600 dark:text-slate-400">VRAM Override (GB)</label>
+              <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
+                <input id="customVramToggle" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500" />
+                Custom
+              </label>
+            </div>
+            <input id="vramInput" type="number" min="0" max="192" step="1" value="8" disabled
+              class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900/60 disabled:opacity-60 px-3 py-2 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Form Factor -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Device Form Factor</label>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <button type="button" data-form="laptop" class="form-btn px-2 py-1.5 rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5">
+                <i data-lucide="laptop" class="w-3.5 h-3.5"></i> Laptop
+              </button>
+              <button type="button" data-form="desktop" class="form-btn px-2 py-1.5 rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5">
+                <i data-lucide="monitor" class="w-3.5 h-3.5"></i> Desktop
+              </button>
+            </div>
+          </div>
+
+          <!-- Power / Thermal Mode -->
+          <div>
+            <label for="powerSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Power / Thermal Mode</label>
+            <select id="powerSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="saver">Battery Saver (Quiet / Eco)</option>
+              <option value="balanced" selected>Balanced</option>
+              <option value="performance">Plugged-in / Performance</option>
+            </select>
+          </div>
+
+          <!-- CPU Tier / Cores -->
+          <div>
+            <label for="cpuSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">CPU Tier / Cores</label>
+            <select id="cpuSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="4">4 cores — Entry</option>
+              <option value="6">6 cores — Mainstream</option>
+              <option value="8" selected>8 cores — Performance</option>
+              <option value="12">12 cores — Creator / Pro</option>
+              <option value="16">16+ cores — Workstation</option>
+            </select>
+          </div>
+
+          <!-- System RAM -->
+          <div>
+            <label for="ramSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">System RAM</label>
+            <select id="ramSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="8">8 GB</option>
+              <option value="16" selected>16 GB</option>
+              <option value="24">24 GB</option>
+              <option value="32">32 GB</option>
+              <option value="64">64 GB</option>
+              <option value="128">128 GB</option>
+            </select>
+          </div>
+
+          <!-- Storage Type -->
+          <div>
+            <label for="storageTypeSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Storage Type</label>
+            <select id="storageTypeSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="nvme" selected>NVMe SSD (~3,500 MB/s)</option>
+              <option value="sata">SATA SSD (~500 MB/s)</option>
+              <option value="hdd">HDD (~120 MB/s)</option>
+            </select>
+          </div>
+
+          <!-- Free Storage Space -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="storageFreeInput" class="text-xs font-medium text-slate-600 dark:text-slate-400">Free Disk Space</label>
+              <span id="storageFreeLabel" class="text-xs font-mono-num font-semibold text-indigo-600 dark:text-indigo-400">60 GB</span>
+            </div>
+            <input id="storageFreeInput" type="range" min="4" max="300" step="2" value="60" class="w-full mt-1" />
+          </div>
+        </div>
+
+        <!-- Global Target Context Bar -->
+        <div class="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-500"></i>
+            <span>Target Context Window:</span>
+            <strong id="globalCtxLabel" class="font-mono-num text-slate-900 dark:text-slate-100">8K tokens</strong>
+            <span class="hidden sm:inline text-slate-400 dark:text-slate-500">· Applies to table scoring &amp; KV cache</span>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-56">
+            <span class="text-[11px] font-mono-num text-slate-400">2K</span>
+            <input id="globalCtxSlider" type="range" min="0" max="6" step="1" value="2" class="w-full" />
+            <span class="text-[11px] font-mono-num text-slate-400">128K</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Smart Suggestion Window (4 cols) -->
+      <aside class="lg:col-span-4 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70 dark:from-indigo-950/40 dark:via-slate-900 dark:to-violet-950/30 border border-indigo-200/70 dark:border-indigo-500/25 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <h2 class="text-sm font-semibold tracking-tight">Smart Suggestions</h2>
+          </div>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 border border-indigo-200/60 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+            Live
+          </span>
+        </div>
+
+        <div id="suggestionsContent" class="space-y-3 text-xs flex-1">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </aside>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Compatible Models</span>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div id="kpiCompatible" class="text-2xl font-bold font-mono-num tracking-tight">0 / 0</div>
+        <p id="kpiCompatibleSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">—</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Best Fit</span>
+          <i data-lucide="award" class="w-4 h-4 text-indigo-500"></i>
+        </div>
+        <div id="kpiBestFit" class="text-base sm:text-lg font-bold tracking-tight truncate">—</div>
+        <p id="kpiBestFitSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">—</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Top Estimated Speed</span>
+          <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div id="kpiTopSpeed" class="text-2xl font-bold font-mono-num tracking-tight">—</div>
+        <p id="kpiTopSpeedSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">—</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Storage Health</span>
+          <i data-lucide="hard-drive" class="w-4 h-4 text-sky-500"></i>
+        </div>
+        <div id="kpiStorage" class="text-2xl font-bold font-mono-num tracking-tight">60 GB</div>
+        <p id="kpiStorageSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">—</p>
+      </div>
+    </section>
+
+    <!-- Filter Bar + Model Table -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center gap-3">
+          <!-- Search -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchInput" type="text" placeholder="Search models (e.g., Qwen, Llama, Coder, Mixtral, DeepSeek)..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <!-- Status Filter -->
+            <select id="statusFilter" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Status: All</option>
+              <option value="fits">Fits (Perfect / Good)</option>
+              <option value="tight">Tight (Marginal)</option>
+              <option value="too_big">Too Big</option>
+            </select>
+
+            <!-- Use Case Filter -->
+            <select id="useCaseFilter" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="General">Use Case: General</option>
+              <option value="Coding">Use Case: Coding</option>
+              <option value="Reasoning">Use Case: Reasoning</option>
+              <option value="Chat">Use Case: Chat</option>
+              <option value="Multimodal">Use Case: Multimodal</option>
+              <option value="Embedding">Use Case: Embedding</option>
+              <option value="All">Use Case: Show All</option>
+            </select>
+
+            <!-- Model Size Filter -->
+            <select id="sizeFilter" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Size: All</option>
+              <option value="xs">1B – 3B (Tiny)</option>
+              <option value="sm">4B – 8B (Small)</option>
+              <option value="md">9B – 16B (Medium)</option>
+              <option value="lg">17B – 32B (Large)</option>
+              <option value="xl">33B – 70B+ / MoE</option>
+            </select>
+
+            <!-- Sort -->
+            <select id="sortSelect" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="score">Sort: Composite Score</option>
+              <option value="speed">Sort: Est. Speed (tok/s)</option>
+              <option value="params">Sort: Size (Params)</option>
+              <option value="mem">Sort: Memory Used</option>
+              <option value="quality">Sort: Quality Score</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Perfect (≤60% pool, GPU)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Good (≤85% pool or offload)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Marginal (85–98%)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Too Big (&gt;98%)</span>
+          </div>
+          <span id="resultsCount" class="font-mono-num">0 models shown</span>
+        </div>
+      </div>
+
+      <!-- Mobile Card View (auto-shown below 768px) -->
+      <div id="modelMobileList" class="md:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Desktop / Laptop Table View (auto-shown 768px and wider) -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3 px-4 font-semibold">Model</th>
+              <th class="py-3 px-3 font-semibold text-center">Score</th>
+              <th class="py-3 px-3 font-semibold">Fit Status</th>
+              <th class="py-3 px-3 font-semibold">Best Quant</th>
+              <th class="py-3 px-3 font-semibold">Run Mode</th>
+              <th class="py-3 px-3 font-semibold text-right">Est. Speed</th>
+              <th class="py-3 px-3 font-semibold">Memory Used</th>
+              <th class="py-3 px-4 font-semibold text-right hidden sm:table-cell">Action</th>
+            </tr>
+          </thead>
+          <tbody id="modelTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="hidden py-12 px-4 text-center">
+        <i data-lucide="search-x" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+        <p class="text-sm font-medium text-slate-700 dark:text-slate-300">No models match your current filters</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try changing the status filter, use case, or search term.</p>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 dark:text-slate-400 pb-4">
+      Memory &amp; speed estimates use roofline bandwidth modeling and are approximations — real throughput varies by runtime, quantization kernel, and thermals.
+    </footer>
+  </main>
+
+  <!-- Detail Drawer Backdrop -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-xs opacity-0 pointer-events-none"></div>
+
+  <!-- Slide-over Detail Drawer -->
+  <aside id="detailDrawer" aria-label="Model Details" class="fixed top-0 right-0 z-50 h-full w-full max-w-xl bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl translate-x-full flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 id="drawerTitle" class="text-lg font-bold tracking-tight truncate">—</h3>
+          <span id="drawerFitBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold">—</span>
+        </div>
+        <p id="drawerMeta" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">—</p>
+      </div>
+      <button id="closeDrawerBtn" type="button" aria-label="Close drawer" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition shrink-0">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- Populated dynamically by JS -->
+    </div>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg flex items-center gap-2">
+    <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-600"></i>
+    <span id="toastText">Copied to clipboard</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Hardware Presets (including consumer GTX, RTX, AMD, Apple Silicon, iGPU)
+    // =========================================================================
+    const GPU_PRESETS = [
+      // NVIDIA GTX
+      { id: 'gtx-1050ti', group: 'NVIDIA GTX', name: 'GTX 1050 Ti (4 GB)', vram: 4, bandwidth: 112, backend: 'CUDA', tflops: 4.3, integrated: false },
+      { id: 'gtx-1060-6', group: 'NVIDIA GTX', name: 'GTX 1060 (6 GB)', vram: 6, bandwidth: 192, backend: 'CUDA', tflops: 4.4, integrated: false },
+      { id: 'gtx-1070', group: 'NVIDIA GTX', name: 'GTX 1070 (8 GB)', vram: 8, bandwidth: 256, backend: 'CUDA', tflops: 6.5, integrated: false },
+      { id: 'gtx-1080ti', group: 'NVIDIA GTX', name: 'GTX 1080 Ti (11 GB)', vram: 11, bandwidth: 484, backend: 'CUDA', tflops: 11.3, integrated: false },
+      { id: 'gtx-1650', group: 'NVIDIA GTX', name: 'GTX 1650 (4 GB)', vram: 4, bandwidth: 128, backend: 'CUDA', tflops: 6.0, integrated: false },
+      { id: 'gtx-1650ti', group: 'NVIDIA GTX', name: 'GTX 1650 Ti Laptop (4 GB)', vram: 4, bandwidth: 192, backend: 'CUDA', tflops: 6.1, integrated: false },
+      { id: 'gtx-1660', group: 'NVIDIA GTX', name: 'GTX 1660 (6 GB)', vram: 6, bandwidth: 192, backend: 'CUDA', tflops: 10.0, integrated: false },
+      { id: 'gtx-1660ti', group: 'NVIDIA GTX', name: 'GTX 1660 Ti (6 GB)', vram: 6, bandwidth: 288, backend: 'CUDA', tflops: 11.0, integrated: false },
+
+      // NVIDIA RTX
+      { id: 'rtx-3060-lap', group: 'NVIDIA RTX', name: 'RTX 3060 Laptop (6 GB)', vram: 6, bandwidth: 336, backend: 'CUDA', tflops: 11.0, integrated: false },
+      { id: 'rtx-3060', group: 'NVIDIA RTX', name: 'RTX 3060 (12 GB)', vram: 12, bandwidth: 360, backend: 'CUDA', tflops: 12.7, integrated: false },
+      { id: 'rtx-3070', group: 'NVIDIA RTX', name: 'RTX 3070 (8 GB)', vram: 8, bandwidth: 448, backend: 'CUDA', tflops: 20.3, integrated: false },
+      { id: 'rtx-3080', group: 'NVIDIA RTX', name: 'RTX 3080 (10 GB)', vram: 10, bandwidth: 760, backend: 'CUDA', tflops: 29.8, integrated: false },
+      { id: 'rtx-3090', group: 'NVIDIA RTX', name: 'RTX 3090 (24 GB)', vram: 24, bandwidth: 936, backend: 'CUDA', tflops: 35.6, integrated: false },
+      { id: 'rtx-4060', group: 'NVIDIA RTX', name: 'RTX 4060 (8 GB)', vram: 8, bandwidth: 272, backend: 'CUDA', tflops: 15.1, integrated: false },
+      { id: 'rtx-4070', group: 'NVIDIA RTX', name: 'RTX 4070 (12 GB)', vram: 12, bandwidth: 504, backend: 'CUDA', tflops: 29.1, integrated: false },
+      { id: 'rtx-4080', group: 'NVIDIA RTX', name: 'RTX 4080 (16 GB)', vram: 16, bandwidth: 717, backend: 'CUDA', tflops: 48.7, integrated: false },
+      { id: 'rtx-4090', group: 'NVIDIA RTX', name: 'RTX 4090 (24 GB)', vram: 24, bandwidth: 1008, backend: 'CUDA', tflops: 82.6, integrated: false },
+      { id: 'rtx-5090', group: 'NVIDIA RTX', name: 'RTX 5090 (32 GB)', vram: 32, bandwidth: 1792, backend: 'CUDA', tflops: 104.8, integrated: false },
+
+      // AMD Radeon
+      { id: 'rx-6600', group: 'AMD Radeon', name: 'Radeon RX 6600 (8 GB)', vram: 8, bandwidth: 224, backend: 'ROCm', tflops: 8.9, integrated: false },
+      { id: 'rx-6700xt', group: 'AMD Radeon', name: 'Radeon RX 6700 XT (12 GB)', vram: 12, bandwidth: 384, backend: 'ROCm', tflops: 13.2, integrated: false },
+      { id: 'rx-6800xt', group: 'AMD Radeon', name: 'Radeon RX 6800 XT (16 GB)', vram: 16, bandwidth: 512, backend: 'ROCm', tflops: 20.7, integrated: false },
+      { id: 'rx-7800xt', group: 'AMD Radeon', name: 'Radeon RX 7800 XT (16 GB)', vram: 16, bandwidth: 624, backend: 'ROCm', tflops: 37.3, integrated: false },
+      { id: 'rx-7900xtx', group: 'AMD Radeon', name: 'Radeon RX 7900 XTX (24 GB)', vram: 24, bandwidth: 960, backend: 'ROCm', tflops: 61.4, integrated: false },
+
+      // Apple Silicon (Unified Memory)
+      { id: 'apple-m1-8', group: 'Apple Silicon', name: 'Apple M1 (Unified 8 GB)', vram: 6, bandwidth: 68, backend: 'Metal', unified: true, ramHint: 8 },
+      { id: 'apple-m1-16', group: 'Apple Silicon', name: 'Apple M1 / M2 (Unified 16 GB)', vram: 12, bandwidth: 100, backend: 'Metal', unified: true, ramHint: 16 },
+      { id: 'apple-m3-pro', group: 'Apple Silicon', name: 'Apple M3 Pro (Unified 18 GB)', vram: 13.5, bandwidth: 150, backend: 'Metal', unified: true, ramHint: 18 },
+      { id: 'apple-m4-pro', group: 'Apple Silicon', name: 'Apple M4 Pro (Unified 24 GB)', vram: 18, bandwidth: 273, backend: 'Metal', unified: true, ramHint: 24 },
+      { id: 'apple-m4-max', group: 'Apple Silicon', name: 'Apple M4 Max (Unified 64 GB)', vram: 48, bandwidth: 546, backend: 'Metal', unified: true, ramHint: 64 },
+
+      // Integrated / CPU-only
+      { id: 'intel-iris', group: 'Integrated / CPU-only', name: 'Intel Iris Xe / UHD Graphics (Shared)', vram: 0, bandwidth: 68, backend: 'SYCL', integrated: true },
+      { id: 'amd-780m', group: 'Integrated / CPU-only', name: 'AMD Radeon 780M iGPU (Shared)', vram: 0, bandwidth: 90, backend: 'Vulkan', integrated: true },
+      { id: 'cpu-only', group: 'Integrated / CPU-only', name: 'No Dedicated GPU (CPU-only)', vram: 0, bandwidth: 45, backend: 'CPU', integrated: true },
+    ];
+
+    // Quantization specs (bytes per parameter & quality penalty matching llmfit hierarchy)
+    const QUANTS = [
+      { id: 'Q2_K', label: 'Q2_K', bits: 2.75, bpp: 0.345, qualityPenalty: 0.72, speedMult: 1.18, desc: 'Aggressive compression — noticeable quality loss, last resort' },
+      { id: 'Q4_K_M', label: 'Q4_K_M', bits: 4.85, bpp: 0.606, qualityPenalty: 0.94, speedMult: 1.00, desc: 'Sweet spot — near-FP16 quality at ~30% of the size' },
+      { id: 'Q5_K_M', label: 'Q5_K_M', bits: 5.70, bpp: 0.713, qualityPenalty: 0.97, speedMult: 0.91, desc: 'High fidelity — minimal degradation, great if VRAM allows' },
+      { id: 'Q8_0', label: 'Q8_0', bits: 8.50, bpp: 1.063, qualityPenalty: 0.995, speedMult: 0.72, desc: 'Near-lossless 8-bit quantization' },
+      { id: 'FP16', label: 'FP16', bits: 16.0, bpp: 2.000, qualityPenalty: 1.00, speedMult: 0.50, desc: 'Full unquantized half-precision weights' },
+    ];
+    const AUTO_QUANT_ORDER = ['Q8_0', 'Q5_K_M', 'Q4_K_M', 'Q2_K']; // llmfit walks highest quality -> lowest
+
+    const CONTEXT_STOPS = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
+
+    const STORAGE_SPEED_MBS = {
+      nvme: 3500,
+      sata: 500,
+      hdd: 120
+    };
+
+    const BACKEND_CONSTANTS = {
+      CUDA: 220,
+      Metal: 160,
+      ROCm: 180,
+      Vulkan: 150,
+      SYCL: 100,
+      CPU: 70
+    };
+
+    // Use-case scoring weights inspired by llmfit docs/how-it-works.md
+    const USE_CASE_WEIGHTS = {
+      General:    { quality: 0.40, speed: 0.25, fit: 0.25, context: 0.10, targetCtx: 8192 },
+      Coding:     { quality: 0.45, speed: 0.25, fit: 0.15, context: 0.15, targetCtx: 16384 },
+      Reasoning:  { quality: 0.55, speed: 0.15, fit: 0.15, context: 0.15, targetCtx: 16384 },
+      Chat:       { quality: 0.30, speed: 0.35, fit: 0.25, context: 0.10, targetCtx: 4096 },
+      Multimodal: { quality: 0.45, speed: 0.20, fit: 0.20, context: 0.15, targetCtx: 8192 },
+      Embedding:  { quality: 0.35, speed: 0.35, fit: 0.25, context: 0.05, targetCtx: 4096 },
+      All:        { quality: 0.40, speed: 0.25, fit: 0.25, context: 0.10, targetCtx: 8192 }
+    };
+
+    // =========================================================================
+    // 2. Curated Open-Weight LLM Catalog (1B–3B up to 70B+ & MoE)
+    // =========================================================================
+    const MODELS = [
+      // Tiny / Embedding (0.1B–3B)
+      { id: 'nomic-embed', name: 'nomic-embed-text v1.5', family: 'Nomic', paramsB: 0.14, activeParamsB: 0.14, isMoE: false, useCase: 'Embedding', tags: ['Embedding', 'RAG'], maxCtx: 8192, kvPer1kMB: 8, baseQuality: 78, ollama: 'nomic-embed-text', hf: 'nomic-ai/nomic-embed-text-v1.5-GGUF' },
+      { id: 'llama32-1b', name: 'Llama 3.2 1B Instruct', family: 'Llama', paramsB: 1.24, activeParamsB: 1.24, isMoE: false, useCase: 'Chat', tags: ['Chat', 'General'], maxCtx: 131072, kvPer1kMB: 32, baseQuality: 60, ollama: 'llama3.2:1b', hf: 'bartowski/Llama-3.2-1B-Instruct-GGUF' },
+      { id: 'gemma3-1b', name: 'Gemma 3 1B IT', family: 'Gemma', paramsB: 1.0, activeParamsB: 1.0, isMoE: false, useCase: 'Chat', tags: ['Chat', 'General'], maxCtx: 32768, kvPer1kMB: 28, baseQuality: 62, ollama: 'gemma3:1b', hf: 'unsloth/gemma-3-1b-it-GGUF' },
+      { id: 'qwen25-1.5b', name: 'Qwen 2.5 1.5B Instruct', family: 'Qwen', paramsB: 1.54, activeParamsB: 1.54, isMoE: false, useCase: 'General', tags: ['General', 'Chat'], maxCtx: 32768, kvPer1kMB: 28, baseQuality: 66, ollama: 'qwen2.5:1.5b', hf: 'Qwen/Qwen2.5-1.5B-Instruct-GGUF' },
+      { id: 'llama32-3b', name: 'Llama 3.2 3B Instruct', family: 'Llama', paramsB: 3.21, activeParamsB: 3.21, isMoE: false, useCase: 'Chat', tags: ['Chat', 'General'], maxCtx: 131072, kvPer1kMB: 56, baseQuality: 73, ollama: 'llama3.2:3b', hf: 'bartowski/Llama-3.2-3B-Instruct-GGUF' },
+      { id: 'qwen25-coder-3b', name: 'Qwen 2.5 Coder 3B', family: 'Qwen', paramsB: 3.09, activeParamsB: 3.09, isMoE: false, useCase: 'Coding', tags: ['Coding', 'General'], maxCtx: 32768, kvPer1kMB: 36, baseQuality: 77, ollama: 'qwen2.5-coder:3b', hf: 'Qwen/Qwen2.5-Coder-3B-Instruct-GGUF' },
+      { id: 'phi4-mini', name: 'Phi-4 Mini Instruct', family: 'Phi', paramsB: 3.84, activeParamsB: 3.84, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'General', 'Chat'], maxCtx: 131072, kvPer1kMB: 64, baseQuality: 80, ollama: 'phi4-mini', hf: 'bartowski/microsoft_Phi-4-mini-instruct-GGUF' },
+
+      // Small (7B–9B)
+      { id: 'qwen25-7b', name: 'Qwen 2.5 7B Instruct', family: 'Qwen', paramsB: 7.62, activeParamsB: 7.62, isMoE: false, useCase: 'General', tags: ['General', 'Chat'], maxCtx: 131072, kvPer1kMB: 56, baseQuality: 84, ollama: 'qwen2.5:7b', hf: 'Qwen/Qwen2.5-7B-Instruct-GGUF' },
+      { id: 'qwen25-coder-7b', name: 'Qwen 2.5 Coder 7B', family: 'Qwen', paramsB: 7.62, activeParamsB: 7.62, isMoE: false, useCase: 'Coding', tags: ['Coding', 'General'], maxCtx: 131072, kvPer1kMB: 56, baseQuality: 87, ollama: 'qwen2.5-coder:7b', hf: 'Qwen/Qwen2.5-Coder-7B-Instruct-GGUF' },
+      { id: 'deepseek-r1-7b', name: 'DeepSeek-R1 Distill Qwen 7B', family: 'DeepSeek', paramsB: 7.62, activeParamsB: 7.62, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'Coding'], maxCtx: 131072, kvPer1kMB: 56, baseQuality: 86, ollama: 'deepseek-r1:7b', hf: 'bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF' },
+      { id: 'mistral-7b', name: 'Mistral 7B Instruct v0.3', family: 'Mistral', paramsB: 7.25, activeParamsB: 7.25, isMoE: false, useCase: 'Chat', tags: ['Chat', 'General'], maxCtx: 32768, kvPer1kMB: 128, baseQuality: 78, ollama: 'mistral:7b', hf: 'bartowski/Mistral-7B-Instruct-v0.3-GGUF' },
+      { id: 'llama31-8b', name: 'Llama 3.1 8B Instruct', family: 'Llama', paramsB: 8.03, activeParamsB: 8.03, isMoE: false, useCase: 'General', tags: ['General', 'Chat'], maxCtx: 131072, kvPer1kMB: 128, baseQuality: 85, ollama: 'llama3.1:8b', hf: 'bartowski/Meta-Llama-3.1-8B-Instruct-GGUF' },
+      { id: 'gemma2-9b', name: 'Gemma 2 9B IT', family: 'Gemma', paramsB: 9.24, activeParamsB: 9.24, isMoE: false, useCase: 'Chat', tags: ['Chat', 'General'], maxCtx: 8192, kvPer1kMB: 140, baseQuality: 86, ollama: 'gemma2:9b', hf: 'bartowski/gemma-2-9b-it-GGUF' },
+
+      // Medium (12B–14B)
+      { id: 'llama32-11b-vision', name: 'Llama 3.2 11B Vision', family: 'Llama', paramsB: 10.7, activeParamsB: 10.7, isMoE: false, useCase: 'Multimodal', tags: ['Multimodal', 'General'], maxCtx: 131072, kvPer1kMB: 136, baseQuality: 84, ollama: 'llama3.2-vision:11b', hf: 'bartowski/Llama-3.2-11B-Vision-Instruct-GGUF' },
+      { id: 'qwen25-vl-7b', name: 'Qwen 2.5 VL 7B Instruct', family: 'Qwen', paramsB: 8.3, activeParamsB: 8.3, isMoE: false, useCase: 'Multimodal', tags: ['Multimodal', 'General'], maxCtx: 131072, kvPer1kMB: 64, baseQuality: 87, ollama: 'qwen2.5vl:7b', hf: 'unsloth/Qwen2.5-VL-7B-Instruct-GGUF' },
+      { id: 'phi4-14b', name: 'Phi-4 14B', family: 'Phi', paramsB: 14.7, activeParamsB: 14.7, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'General', 'Coding'], maxCtx: 16384, kvPer1kMB: 160, baseQuality: 90, ollama: 'phi4:14b', hf: 'bartowski/phi-4-GGUF' },
+      { id: 'qwen25-coder-14b', name: 'Qwen 2.5 Coder 14B', family: 'Qwen', paramsB: 14.8, activeParamsB: 14.8, isMoE: false, useCase: 'Coding', tags: ['Coding', 'General'], maxCtx: 131072, kvPer1kMB: 192, baseQuality: 92, ollama: 'qwen2.5-coder:14b', hf: 'Qwen/Qwen2.5-Coder-14B-Instruct-GGUF' },
+      { id: 'deepseek-r1-14b', name: 'DeepSeek-R1 Distill Qwen 14B', family: 'DeepSeek', paramsB: 14.8, activeParamsB: 14.8, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'Coding'], maxCtx: 131072, kvPer1kMB: 192, baseQuality: 91, ollama: 'deepseek-r1:14b', hf: 'bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF' },
+
+      // Large (24B–32B)
+      { id: 'mistral-small-24b', name: 'Mistral Small 3 24B', family: 'Mistral', paramsB: 23.6, activeParamsB: 23.6, isMoE: false, useCase: 'General', tags: ['General', 'Chat', 'Coding'], maxCtx: 32768, kvPer1kMB: 160, baseQuality: 92, ollama: 'mistral-small:24b', hf: 'bartowski/Mistral-Small-24B-Instruct-2501-GGUF' },
+      { id: 'gemma3-27b', name: 'Gemma 3 27B IT (Vision)', family: 'Gemma', paramsB: 27.4, activeParamsB: 27.4, isMoE: false, useCase: 'Multimodal', tags: ['Multimodal', 'General', 'Chat'], maxCtx: 131072, kvPer1kMB: 180, baseQuality: 94, ollama: 'gemma3:27b', hf: 'unsloth/gemma-3-27b-it-GGUF' },
+      { id: 'qwen25-32b', name: 'Qwen 2.5 32B Instruct', family: 'Qwen', paramsB: 32.8, activeParamsB: 32.8, isMoE: false, useCase: 'General', tags: ['General', 'Reasoning'], maxCtx: 131072, kvPer1kMB: 256, baseQuality: 94, ollama: 'qwen2.5:32b', hf: 'Qwen/Qwen2.5-32B-Instruct-GGUF' },
+      { id: 'qwen25-coder-32b', name: 'Qwen 2.5 Coder 32B', family: 'Qwen', paramsB: 32.8, activeParamsB: 32.8, isMoE: false, useCase: 'Coding', tags: ['Coding', 'Reasoning'], maxCtx: 131072, kvPer1kMB: 256, baseQuality: 96, ollama: 'qwen2.5-coder:32b', hf: 'Qwen/Qwen2.5-Coder-32B-Instruct-GGUF' },
+      { id: 'deepseek-r1-32b', name: 'DeepSeek-R1 Distill Qwen 32B', family: 'DeepSeek', paramsB: 32.8, activeParamsB: 32.8, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'Coding'], maxCtx: 131072, kvPer1kMB: 256, baseQuality: 95, ollama: 'deepseek-r1:32b', hf: 'bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF' },
+
+      // XL & MoE (47B–72B)
+      { id: 'mixtral-8x7b', name: 'Mixtral 8x7B Instruct (MoE)', family: 'Mistral', paramsB: 46.7, activeParamsB: 12.9, isMoE: true, useCase: 'General', tags: ['General', 'Chat', 'Coding'], maxCtx: 32768, kvPer1kMB: 128, baseQuality: 89, ollama: 'mixtral:8x7b', hf: 'bartowski/Mixtral-8x7B-Instruct-v0.1-GGUF' },
+      { id: 'llama33-70b', name: 'Llama 3.3 70B Instruct', family: 'Llama', paramsB: 70.6, activeParamsB: 70.6, isMoE: false, useCase: 'General', tags: ['General', 'Reasoning', 'Coding'], maxCtx: 131072, kvPer1kMB: 320, baseQuality: 98, ollama: 'llama3.3:70b', hf: 'bartowski/Llama-3.3-70B-Instruct-GGUF' },
+      { id: 'qwen25-72b', name: 'Qwen 2.5 72B Instruct', family: 'Qwen', paramsB: 72.7, activeParamsB: 72.7, isMoE: false, useCase: 'Reasoning', tags: ['Reasoning', 'General', 'Coding'], maxCtx: 131072, kvPer1kMB: 320, baseQuality: 99, ollama: 'qwen2.5:72b', hf: 'Qwen/Qwen2.5-72B-Instruct-GGUF' }
+    ];
+
+    // =========================================================================
+    // 3. Application State
+    // =========================================================================
+    const DEFAULT_STATE = {
+      gpuId: 'rtx-4060',
+      customVram: false,
+      vramOverride: 8,
+      formFactor: 'laptop',
+      powerMode: 'balanced',
+      cpuCores: 8,
+      ramGB: 16,
+      storageType: 'nvme',
+      storageFreeGB: 60,
+      globalCtx: 8192,
+      search: '',
+      statusFilter: 'all',
+      useCaseFilter: 'General',
+      sizeFilter: 'all',
+      sortBy: 'score',
+      selectedModelId: null,
+      drawerCtx: 8192,
+      drawerQuantOverride: null,
+    };
+
+    const state = { ...DEFAULT_STATE };
+
+    // =========================================================================
+    // 4. Core Hardware & llmfit Compatibility Engine
+    // =========================================================================
+    function getHardwareProfile() {
+      const preset = GPU_PRESETS.find(g => g.id === state.gpuId) || GPU_PRESETS[0];
+      const effectiveVRAM = state.customVram
+        ? Math.max(0, Number(state.vramOverride) || 0)
+        : (preset.unified ? Math.round(state.ramGB * 0.75 * 10) / 10 : preset.vram);
+
+      // Reserve OS/browser RAM (~2.5 GB on 8 GB, ~3.5 GB on 16+ GB)
+      const osReserve = state.ramGB <= 8 ? 2.2 : state.ramGB <= 16 ? 3.5 : 4.5;
+      const usableRAM = Math.max(2, state.ramGB - osReserve);
+
+      // Power & thermal speed multiplier (Laptops throttle more in Saver/Balanced)
+      let thermalMult = 1.0;
+      if (state.formFactor === 'laptop') {
+        if (state.powerMode === 'saver') thermalMult = 0.65;
+        else if (state.powerMode === 'balanced') thermalMult = 0.88;
+        else thermalMult = 0.98;
+      } else {
+        if (state.powerMode === 'saver') thermalMult = 0.78;
+        else if (state.powerMode === 'balanced') thermalMult = 0.96;
+        else thermalMult = 1.04;
+      }
+
+      // System RAM bandwidth approximation from CPU tier
+      const ramBandwidthGBs = 28 + state.cpuCores * 3.8; // ~43 to ~89 GB/s
+
+      return {
+        preset,
+        effectiveVRAM,
+        usableRAM,
+        totalRAM: state.ramGB,
+        combinedPool: effectiveVRAM > 0 && !preset.unified
+          ? effectiveVRAM + usableRAM * 0.92
+          : (preset.unified ? effectiveVRAM : usableRAM),
+        thermalMult,
+        ramBandwidthGBs,
+        backend: state.customVram && effectiveVRAM > 0 && preset.backend === 'CPU' ? 'CUDA' : preset.backend,
+      };
+    }
+
+    function computeMemoryBreakdown(model, quant, ctx) {
+      const effectiveCtx = Math.min(ctx, model.maxCtx);
+      const weightsGB = model.paramsB * quant.bpp;
+      const activeWeightsGB = model.isMoE
+        ? (model.activeParamsB * quant.bpp) + (weightsGB - model.activeParamsB * quant.bpp) * 0.08
+        : weightsGB;
+      const kvCacheGB = (effectiveCtx / 1024) * (model.kvPer1kMB / 1024);
+      const overheadGB = Math.max(0.35, 0.25 + weightsGB * 0.06);
+      const totalGB = weightsGB + kvCacheGB + overheadGB;
+      const activeVramGB = activeWeightsGB + kvCacheGB + overheadGB;
+      return { weightsGB, activeWeightsGB, kvCacheGB, overheadGB, totalGB, activeVramGB, effectiveCtx };
+    }
+
+    function evaluateModelQuant(model, quant, ctx, hw, useCaseForScoring) {
+      const mem = computeMemoryBreakdown(model, quant, ctx);
+      const totalRequired = mem.totalGB;
+      const vram = hw.effectiveVRAM;
+      const ram = hw.usableRAM;
+      const efficiency = 0.55; // llmfit default efficiency factor
+
+      let runMode = 'CPU';
+      let poolAvail = ram;
+      let poolUsed = totalRequired;
+      let utilization = 0;
+      let rawSpeed = 0;
+
+      if (hw.preset.unified) {
+        // Apple Silicon unified memory pool
+        poolAvail = vram;
+        poolUsed = totalRequired;
+        utilization = poolAvail > 0 ? poolUsed / poolAvail : 99;
+        runMode = model.isMoE ? 'MoE' : 'GPU';
+        const activeGB = Math.max(0.15, model.activeParamsB * quant.bpp);
+        rawSpeed = (hw.preset.bandwidth / activeGB) * efficiency * quant.speedMult;
+      } else if (vram > 0 && totalRequired <= vram * 0.98) {
+        // Full GPU inference
+        runMode = 'GPU';
+        poolAvail = vram;
+        poolUsed = totalRequired;
+        utilization = poolUsed / poolAvail;
+        const activeGB = Math.max(0.15, model.activeParamsB * quant.bpp);
+        const bw = hw.preset.bandwidth || BACKEND_CONSTANTS[hw.backend] || 180;
+        rawSpeed = (bw / activeGB) * efficiency * quant.speedMult;
+      } else if (vram > 0 && model.isMoE && mem.activeVramGB <= vram * 0.98 && totalRequired <= hw.combinedPool * 0.98) {
+        // MoE expert offloading: active experts in VRAM, inactive experts in RAM
+        runMode = 'MoE';
+        poolAvail = hw.combinedPool;
+        poolUsed = totalRequired;
+        utilization = poolUsed / poolAvail;
+        const activeGB = Math.max(0.2, model.activeParamsB * quant.bpp);
+        const bw = Math.min(hw.preset.bandwidth || 220, hw.ramBandwidthGBs * 1.45);
+        rawSpeed = (bw / activeGB) * 0.42 * quant.speedMult;
+      } else if (vram > 0 && totalRequired <= hw.combinedPool * 0.98) {
+        // Partial offload: CPU+GPU
+        runMode = 'CPU+GPU';
+        poolAvail = hw.combinedPool;
+        poolUsed = totalRequired;
+        utilization = poolUsed / poolAvail;
+        const gpuFraction = Math.max(0.08, Math.min(0.92, (vram * 0.85) / totalRequired));
+        const activeGB = Math.max(0.15, model.activeParamsB * quant.bpp);
+        const gpuTps = ((hw.preset.bandwidth || 180) / activeGB) * efficiency;
+        const cpuTps = (hw.ramBandwidthGBs / activeGB) * 0.36;
+        rawSpeed = (gpuFraction * gpuTps + (1 - gpuFraction) * cpuTps) * 0.65 * quant.speedMult;
+      } else {
+        // CPU-only fallback
+        runMode = 'CPU';
+        poolAvail = ram;
+        poolUsed = totalRequired;
+        utilization = poolAvail > 0 ? poolUsed / poolAvail : 99;
+        const activeGB = Math.max(0.15, model.activeParamsB * quant.bpp);
+        rawSpeed = (hw.ramBandwidthGBs / activeGB) * 0.42 * quant.speedMult;
+      }
+
+      const estTps = Math.max(0.3, Math.round(rawSpeed * hw.thermalMult * 10) / 10);
+
+      // Fit classification (pure utilization bands from llmfit docs/how-it-works.md)
+      let fitLevel = 'Too Tight';
+      if (utilization <= 0.60) fitLevel = 'Perfect';
+      else if (utilization <= 0.85) fitLevel = 'Good';
+      else if (utilization <= 0.98) fitLevel = 'Marginal';
+      else fitLevel = 'Too Tight';
+
+      // Execution path cap: only pure GPU keeps Perfect; MoE / CPU+GPU / CPU cap at Good
+      if (fitLevel === 'Perfect' && runMode !== 'GPU') {
+        fitLevel = 'Good';
+      }
+
+      // Multi-dimensional 0-100 scoring
+      const weights = USE_CASE_WEIGHTS[useCaseForScoring] || USE_CASE_WEIGHTS.General;
+      const taskBonus = (useCaseForScoring === 'All' || model.useCase === useCaseForScoring)
+        ? 100
+        : (model.tags.includes(useCaseForScoring) ? 88 : 70);
+
+      const qualityScore = Math.min(100, Math.round((model.baseQuality * quant.qualityPenalty) * 0.82 + taskBonus * 0.18));
+
+      // Speed score (normalized around 5–80 tok/s)
+      const speedScore = Math.min(100, Math.max(5, Math.round(Math.log10(Math.max(1, estTps) + 1) / Math.log10(90) * 100)));
+
+      // Fit score (sweet spot: 50–80% of available memory)
+      let fitScore = 0;
+      if (fitLevel === 'Too Tight') fitScore = Math.max(0, Math.round(25 - (utilization - 0.98) * 40));
+      else if (utilization >= 0.45 && utilization <= 0.80) fitScore = 95;
+      else if (utilization < 0.45) fitScore = Math.round(76 + (utilization / 0.45) * 19);
+      else fitScore = Math.round(90 - ((utilization - 0.80) / 0.18) * 48);
+      if (runMode === 'CPU') fitScore = Math.min(fitScore, 62);
+      if (runMode === 'CPU+GPU') fitScore = Math.min(fitScore, 80);
+
+      // Context score vs target for use case
+      const ctxRatio = mem.effectiveCtx / weights.targetCtx;
+      const ctxScore = Math.min(100, Math.round(ctxRatio * 100));
+
+      let composite = Math.round(
+        qualityScore * weights.quality +
+        speedScore * weights.speed +
+        fitScore * weights.fit +
+        ctxScore * weights.context
+      );
+      if (fitLevel === 'Too Tight') composite = Math.min(composite, 28);
+
+      // Storage warning calculation (download size + ~15% scratch overhead)
+      const downloadGB = Math.round(mem.weightsGB * 100) / 100;
+      const neededDiskGB = downloadGB * 1.15;
+      let storageStatus = 'ok';
+      if (neededDiskGB > state.storageFreeGB) storageStatus = 'insufficient';
+      else if (downloadGB > state.storageFreeGB * 0.7) storageStatus = 'tight';
+      const coldLoadSec = Math.max(0.5, Math.round((downloadGB * 1024) / (STORAGE_SPEED_MBS[state.storageType] || 500) * 10) / 10);
+
+      return {
+        quant,
+        mem,
+        runMode,
+        poolAvail,
+        poolUsed,
+        utilization,
+        fitLevel,
+        estTps,
+        qualityScore,
+        speedScore,
+        fitScore,
+        ctxScore,
+        composite,
+        downloadGB,
+        storageStatus,
+        coldLoadSec,
+      };
+    }
+
+    function evaluateModelBest(model, ctx, hw, useCaseForScoring) {
+      let best = null;
+      let fellBackHalfCtx = false;
+
+      // Walk Q8_0 -> Q5_K_M -> Q4_K_M -> Q2_K at full context
+      for (const qId of AUTO_QUANT_ORDER) {
+        const quant = QUANTS.find(q => q.id === qId);
+        const res = evaluateModelQuant(model, quant, ctx, hw, useCaseForScoring);
+        if (res.fitLevel !== 'Too Tight') {
+          best = res;
+          break;
+        }
+      }
+
+      // If nothing fits at full context, try half context (like llmfit)
+      if (!best && ctx > 2048) {
+        const halfCtx = Math.max(2048, Math.floor(ctx / 2));
+        for (const qId of AUTO_QUANT_ORDER) {
+          const quant = QUANTS.find(q => q.id === qId);
+          const res = evaluateModelQuant(model, quant, halfCtx, hw, useCaseForScoring);
+          if (res.fitLevel !== 'Too Tight') {
+            best = res;
+            fellBackHalfCtx = true;
+            break;
+          }
+        }
+      }
+
+      // Fallback: show Q2_K so user can see why it's too big
+      if (!best) {
+        const q2 = QUANTS.find(q => q.id === 'Q2_K');
+        best = evaluateModelQuant(model, q2, ctx, hw, useCaseForScoring);
+      }
+
+      return { model, best, fellBackHalfCtx };
+    }
+
+    // =========================================================================
+    // 5. Formatting & UI Helpers
+    // =========================================================================
+    function fmtCtx(tokens) {
+      return tokens >= 1024 ? `${Math.round(tokens / 1024)}K` : String(tokens);
+    }
+
+    function fitBadgeClass(level) {
+      switch (level) {
+        case 'Perfect': return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
+        case 'Good': return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
+        case 'Marginal': return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+        default: return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
+      }
+    }
+
+    function fitBarColor(level) {
+      switch (level) {
+        case 'Perfect': return 'bg-emerald-500';
+        case 'Good': return 'bg-sky-500';
+        case 'Marginal': return 'bg-amber-500';
+        default: return 'bg-rose-500';
+      }
+    }
+
+    function modeBadgeClass(mode) {
+      switch (mode) {
+        case 'GPU': return 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300';
+        case 'MoE': return 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300';
+        case 'CPU+GPU': return 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+        default: return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2000);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied command')).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label || 'Copied command');
+      } catch (e) {
+        showToast('Copy failed — select manually');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // 6. Populate GPU Grouped Dropdown
+    // =========================================================================
+    function populateGpuSelect() {
+      const select = document.getElementById('gpuSelect');
+      select.innerHTML = '';
+      const groups = [...new Set(GPU_PRESETS.map(g => g.group))];
+      for (const groupName of groups) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = groupName;
+        for (const gpu of GPU_PRESETS.filter(g => g.group === groupName)) {
+          const opt = document.createElement('option');
+          opt.value = gpu.id;
+          opt.textContent = gpu.name;
+          if (gpu.id === state.gpuId) opt.selected = true;
+          optgroup.appendChild(opt);
+        }
+        select.appendChild(optgroup);
+      }
+    }
+
+    // =========================================================================
+    // 7. Render Everything
+    // =========================================================================
+    function renderAll() {
+      const hw = getHardwareProfile();
+
+      // Update hardware summary badge
+      const vramLabel = hw.effectiveVRAM > 0
+        ? (hw.preset.unified ? `${hw.effectiveVRAM} GB Unified` : `${hw.effectiveVRAM} GB VRAM`)
+        : 'CPU-only';
+      document.getElementById('backendBadge').textContent = `${hw.backend} · ${vramLabel} · ${state.ramGB} GB RAM`;
+
+      // Update form factor active buttons
+      document.querySelectorAll('.form-btn').forEach(btn => {
+        const active = btn.dataset.form === state.formFactor;
+        btn.className = 'form-btn px-2 py-1.5 rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5 ' +
+          (active
+            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-300 shadow-sm'
+            : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200');
+      });
+
+      // Evaluate all models
+      const evaluated = MODELS.map(m => evaluateModelBest(m, state.globalCtx, hw, state.useCaseFilter));
+
+      // KPIs (computed across full catalog for user's hardware)
+      const runnable = evaluated.filter(e => e.best.fitLevel !== 'Too Tight');
+      const gpuPerfect = evaluated.filter(e => e.best.fitLevel === 'Perfect');
+      const sortedByScore = [...runnable].sort((a, b) => b.best.composite - a.best.composite);
+      const sortedBySpeed = [...runnable].filter(e => e.model.useCase !== 'Embedding').sort((a, b) => b.best.estTps - a.best.estTps);
+
+      document.getElementById('kpiCompatible').textContent = `${runnable.length} / ${MODELS.length}`;
+      document.getElementById('kpiCompatibleSub').textContent = `${gpuPerfect.length} Perfect GPU · ${runnable.length - gpuPerfect.length} Good / Tight`;
+
+      const bestOverall = sortedByScore[0] || null;
+      document.getElementById('kpiBestFit').textContent = bestOverall ? bestOverall.model.name : 'None';
+      document.getElementById('kpiBestFitSub').textContent = bestOverall
+        ? `Score ${bestOverall.best.composite} · ${bestOverall.best.quant.label} · ${bestOverall.best.runMode}`
+        : 'Try lowering context or adding RAM';
+
+      const fastest = sortedBySpeed[0] || null;
+      document.getElementById('kpiTopSpeed').textContent = fastest ? `${fastest.best.estTps} tok/s` : '—';
+      document.getElementById('kpiTopSpeedSub').textContent = fastest ? `${fastest.model.name} (${fastest.best.quant.label})` : 'No runnable models';
+
+      // Storage KPI
+      document.getElementById('kpiStorage').textContent = `${state.storageFreeGB} GB`;
+      const bestTooBigDisk = bestOverall && bestOverall.best.storageStatus !== 'ok';
+      document.getElementById('kpiStorageSub').textContent = bestTooBigDisk
+        ? `Tight for ${bestOverall.model.name} (${bestOverall.best.downloadGB} GB)`
+        : `${state.storageType.toUpperCase()} · Ready for downloads`;
+
+      // Apply filters for table
+      const query = state.search.trim().toLowerCase();
+      let filtered = evaluated.filter(({ model, best }) => {
+        if (query) {
+          const hay = `${model.name} ${model.family} ${model.useCase} ${model.tags.join(' ')} ${model.ollama}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        if (state.statusFilter === 'fits' && !['Perfect', 'Good'].includes(best.fitLevel)) return false;
+        if (state.statusFilter === 'tight' && best.fitLevel !== 'Marginal') return false;
+        if (state.statusFilter === 'too_big' && best.fitLevel !== 'Too Tight') return false;
+
+        if (state.useCaseFilter !== 'All' && state.useCaseFilter !== 'General') {
+          if (model.useCase !== state.useCaseFilter && !model.tags.includes(state.useCaseFilter)) return false;
+        }
+
+        if (state.sizeFilter === 'xs' && model.paramsB > 3.9) return false;
+        if (state.sizeFilter === 'sm' && (model.paramsB < 4 || model.paramsB > 8.9)) return false;
+        if (state.sizeFilter === 'md' && (model.paramsB < 9 || model.paramsB > 16.9)) return false;
+        if (state.sizeFilter === 'lg' && (model.paramsB < 17 || model.paramsB > 32.9)) return false;
+        if (state.sizeFilter === 'xl' && model.paramsB < 33) return false;
+
+        return true;
+      });
+
+      // Sort
+      filtered.sort((a, b) => {
+        // Always push Too Tight below runnable when sorting by score
+        if (state.sortBy === 'score') {
+          const aRun = a.best.fitLevel !== 'Too Tight' ? 1 : 0;
+          const bRun = b.best.fitLevel !== 'Too Tight' ? 1 : 0;
+          if (aRun !== bRun) return bRun - aRun;
+          return b.best.composite - a.best.composite;
+        }
+        if (state.sortBy === 'speed') return b.best.estTps - a.best.estTps;
+        if (state.sortBy === 'params') return a.model.paramsB - b.model.paramsB;
+        if (state.sortBy === 'mem') return a.best.poolUsed - b.best.poolUsed;
+        if (state.sortBy === 'quality') return b.best.qualityScore - a.best.qualityScore;
+        return 0;
+      });
+
+      renderTable(filtered);
+      renderSuggestions(hw, evaluated, bestOverall, fastest);
+
+      // Keep open drawer synchronized when hardware changes
+      if (state.selectedModelId) {
+        renderDrawer(state.selectedModelId);
+      }
+
+      if (window.lucide && typeof lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById('modelTableBody');
+      const mobileList = document.getElementById('modelMobileList');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('resultsCount').textContent = `${rows.length} model${rows.length === 1 ? '' : 's'} shown`;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '';
+        if (mobileList) mobileList.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      if (mobileList) {
+        mobileList.innerHTML = rows.map(({ model, best, fellBackHalfCtx }) => {
+          const pct = Math.min(100, Math.round(best.utilization * 100));
+          const diskWarn = best.storageStatus === 'insufficient'
+            ? `<span title="Not enough free disk space" class="inline-flex items-center text-rose-500 ml-1"><i data-lucide="hard-drive" class="w-3.5 h-3.5"></i></span>`
+            : (best.storageStatus === 'tight'
+              ? `<span title="Disk space is tight" class="inline-flex items-center text-amber-500 ml-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i></span>`
+              : '');
+          const ctxNote = fellBackHalfCtx ? `<span class="text-amber-600 dark:text-amber-400">· ${fmtCtx(best.mem.effectiveCtx)} ctx</span>` : '';
+          return `
+            <button type="button" data-model-id="${escapeHtml(model.id)}" class="model-card w-full text-left p-4 hover:bg-indigo-50/50 dark:hover:bg-slate-800/60 active:bg-indigo-50 dark:active:bg-slate-800 transition block">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="font-semibold text-sm text-slate-900 dark:text-slate-100">${escapeHtml(model.name)}</span>
+                    ${model.isMoE ? '<span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">MoE</span>' : ''}
+                    ${diskWarn}
+                  </div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center flex-wrap gap-1">
+                    <span>${escapeHtml(model.family)}</span>
+                    <span>·</span>
+                    <span class="font-mono-num">${model.paramsB}B</span>
+                    <span>·</span>
+                    <span>${escapeHtml(model.useCase)}</span>
+                    ${ctxNote}
+                  </div>
+                </div>
+                <span class="shrink-0 inline-flex items-center justify-center w-9 h-7 rounded-lg font-mono-num text-xs font-bold ${best.fitLevel === 'Too Tight' ? 'bg-slate-100 text-slate-400 dark:bg-slate-800' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'}">
+                  ${best.composite}
+                </span>
+              </div>
+
+              <div class="flex items-center flex-wrap gap-1.5 mt-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${fitBadgeClass(best.fitLevel)}">${escapeHtml(best.fitLevel)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono-num font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(best.quant.label)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${modeBadgeClass(best.runMode)}">${escapeHtml(best.runMode)}</span>
+                <span class="ml-auto font-mono-num text-xs font-semibold ${best.fitLevel === 'Too Tight' ? 'text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${best.fitLevel === 'Too Tight' ? '—' : `${best.estTps} tok/s`}</span>
+              </div>
+
+              <div class="mt-3">
+                <div class="flex items-center justify-between text-[11px] font-mono-num mb-1">
+                  <span class="text-slate-500 dark:text-slate-400">${best.poolUsed.toFixed(1)} / ${best.poolAvail.toFixed(1)} GB</span>
+                  <span class="text-slate-500 dark:text-slate-400">${Math.round(best.utilization * 100)}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div class="h-full rounded-full ${fitBarColor(best.fitLevel)}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      tbody.innerHTML = rows.map(({ model, best, fellBackHalfCtx }) => {
+        const pct = Math.min(100, Math.round(best.utilization * 100));
+        const diskWarn = best.storageStatus === 'insufficient'
+          ? `<span title="Not enough free disk space (${best.downloadGB} GB needed)" class="inline-flex items-center text-rose-500 ml-1"><i data-lucide="hard-drive" class="w-3.5 h-3.5"></i></span>`
+          : (best.storageStatus === 'tight'
+            ? `<span title="Disk space is tight (${best.downloadGB} GB needed)" class="inline-flex items-center text-amber-500 ml-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i></span>`
+            : '');
+        const ctxNote = fellBackHalfCtx ? `<span class="ml-1 text-[10px] text-amber-600 dark:text-amber-400">(${fmtCtx(best.mem.effectiveCtx)} ctx)</span>` : '';
+
+        return `
+          <tr data-model-id="${escapeHtml(model.id)}" class="model-row hover:bg-indigo-50/50 dark:hover:bg-slate-800/60 cursor-pointer transition">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(model.name)}</span>
+                ${model.isMoE ? '<span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">MoE</span>' : ''}
+                ${diskWarn}
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                <span>${escapeHtml(model.family)}</span>
+                <span>·</span>
+                <span class="font-mono-num">${model.paramsB}B${model.isMoE ? ` (${model.activeParamsB}B active)` : ''}</span>
+                <span>·</span>
+                <span>${escapeHtml(model.useCase)}</span>
+                ${ctxNote}
+              </div>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <span class="inline-flex items-center justify-center w-9 h-7 rounded-lg font-mono-num text-xs font-bold ${best.fitLevel === 'Too Tight' ? 'bg-slate-100 text-slate-400 dark:bg-slate-800' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'}">
+                ${best.composite}
+              </span>
+            </td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${fitBadgeClass(best.fitLevel)}">
+                ${escapeHtml(best.fitLevel)}
+              </span>
+            </td>
+            <td class="py-3 px-3 font-mono-num text-xs font-medium text-slate-700 dark:text-slate-200">
+              ${escapeHtml(best.quant.label)}
+            </td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${modeBadgeClass(best.runMode)}">
+                ${escapeHtml(best.runMode)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-right font-mono-num text-xs font-semibold ${best.fitLevel === 'Too Tight' ? 'text-slate-400' : 'text-slate-800 dark:text-slate-100'}">
+              ${best.fitLevel === 'Too Tight' ? '—' : `${best.estTps} tok/s`}
+            </td>
+            <td class="py-3 px-3 min-w-[140px]">
+              <div class="flex items-center justify-between text-[11px] font-mono-num mb-1">
+                <span>${best.poolUsed.toFixed(1)} / ${best.poolAvail.toFixed(1)} GB</span>
+                <span class="text-slate-500 dark:text-slate-400">${Math.round(best.utilization * 100)}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full rounded-full ${fitBarColor(best.fitLevel)} transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+            </td>
+            <td class="py-3 px-4 text-right hidden sm:table-cell">
+              <span class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                Inspect <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSuggestions(hw, evaluated, bestOverall, fastest) {
+      const container = document.getElementById('suggestionsContent');
+      const tips = [];
+
+      // Card 1: Best Overall Recommendation
+      const bestCard = bestOverall ? `
+        <button type="button" data-open-model="${escapeHtml(bestOverall.model.id)}" class="w-full text-left p-3 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-indigo-200/70 dark:border-indigo-500/30 hover:border-indigo-400 dark:hover:border-indigo-400 transition shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Best Overall Pick</span>
+            <span class="text-[11px] font-mono-num font-semibold text-slate-600 dark:text-slate-300">${bestOverall.best.quant.label} · ${bestOverall.best.estTps} tok/s</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(bestOverall.model.name)}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            ${escapeHtml(bestOverall.best.fitLevel)} fit on ${escapeHtml(bestOverall.best.runMode)} (${bestOverall.best.poolUsed.toFixed(1)} GB of ${bestOverall.best.poolAvail.toFixed(1)} GB pool)
+          </div>
+        </button>
+      ` : `
+        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300">
+          No models comfortably fit. Try selecting a smaller context window or adding more RAM.
+        </div>
+      `;
+
+      // Card 2: Fastest Lightweight Option
+      const fastCard = fastest && (!bestOverall || fastest.model.id !== bestOverall.model.id) ? `
+        <button type="button" data-open-model="${escapeHtml(fastest.model.id)}" class="w-full text-left p-2.5 rounded-xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-400 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Fastest Snappy Option</span>
+            <span class="text-[11px] font-mono-num font-semibold">${fastest.best.estTps} tok/s</span>
+          </div>
+          <div class="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-0.5">${escapeHtml(fastest.model.name)} <span class="text-slate-400 font-normal">(${fastest.best.quant.label})</span></div>
+        </button>
+      ` : '';
+
+      // Dynamic actionable tips
+      if (hw.effectiveVRAM > 0 && hw.effectiveVRAM <= 4) {
+        tips.push({ icon: 'cpu', color: 'text-amber-500', text: 'On 4 GB VRAM cards (like GTX 1050 Ti / 1650), stick to <strong>1B–3B</strong> models at <strong>Q4_K_M</strong> or <strong>7B at Q2_K</strong> with partial RAM offload.' });
+      } else if (hw.effectiveVRAM >= 6 && hw.effectiveVRAM <= 8) {
+        tips.push({ icon: 'layers', color: 'text-indigo-500', text: 'Sweet spot for 6–8 GB VRAM: <strong>Q4_K_M</strong> on 7B–8B models gives near-lossless answers while leaving room for KV cache.' });
+      } else if (hw.effectiveVRAM >= 12 && hw.effectiveVRAM < 24) {
+        tips.push({ icon: 'layers', color: 'text-emerald-500', text: 'With 12–16 GB VRAM, you can push <strong>14B models at Q4_K_M</strong> or <strong>7B–8B models at Q8_0</strong> with full GPU acceleration.' });
+      } else if (hw.effectiveVRAM >= 24) {
+        tips.push({ icon: 'rocket', color: 'text-emerald-500', text: 'High-VRAM setup! Run <strong>24B–32B models at Q4_K_M</strong> comfortably, or offload <strong>Mixtral 8x7B MoE</strong> effortlessly.' });
+      } else {
+        tips.push({ icon: 'cpu', color: 'text-sky-500', text: 'Running CPU-only: prioritize smaller <strong>1B–3B Q4_K_M</strong> models for usable response speeds.' });
+      }
+
+      if (state.formFactor === 'laptop' && state.powerMode === 'saver') {
+        tips.push({ icon: 'battery-warning', color: 'text-amber-500', text: '<strong>Battery Saver</strong> cuts speed ~35%. Plug in and switch to Performance mode for sustained inference.' });
+      }
+
+      if (state.storageType === 'hdd') {
+        tips.push({ icon: 'hard-drive', color: 'text-rose-500', text: '<strong>HDD detected:</strong> cold-loading a 7B model takes ~35–45s. Moving weights to an SSD dramatically speeds startup.' });
+      } else if (bestOverall && bestOverall.best.storageStatus !== 'ok') {
+        tips.push({ icon: 'alert-triangle', color: 'text-amber-500', text: `Free disk space (<strong>${state.storageFreeGB} GB</strong>) is tight for ${escapeHtml(bestOverall.model.name)} (${bestOverall.best.downloadGB} GB + download buffer).` });
+      }
+
+      if (state.globalCtx >= 32768) {
+        tips.push({ icon: 'minimize-2', color: 'text-sky-500', text: `A <strong>${fmtCtx(state.globalCtx)}</strong> context window inflates KV cache heavily. Drop to <strong>8K</strong> to fit larger or higher-quant models.` });
+      }
+
+      const marginalCount = evaluated.filter(e => e.best.fitLevel === 'Marginal').length;
+      if (marginalCount > 0 && tips.length < 4) {
+        tips.push({ icon: 'sliders', color: 'text-indigo-500', text: `${marginalCount} model${marginalCount === 1 ? ' is' : 's are'} a <strong>Marginal</strong> fit—click any row to test Q2_K or a shorter context window.` });
+      }
+
+      container.innerHTML = `
+        ${bestCard}
+        ${fastCard}
+        <div class="pt-1 space-y-2">
+          ${tips.slice(0, 4).map(t => `
+            <div class="flex items-start gap-2 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+              <i data-lucide="${t.icon}" class="w-3.5 h-3.5 mt-0.5 shrink-0 ${t.color}"></i>
+              <span>${t.text}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. Detail Drawer (Quant Matrix, Context Slider, Memory Breakdown, Commands)
+    // =========================================================================
+    function openDrawer(modelId) {
+      state.selectedModelId = modelId;
+      state.drawerCtx = state.globalCtx;
+      state.drawerQuantOverride = null;
+      renderDrawer(modelId);
+
+      const backdrop = document.getElementById('drawerBackdrop');
+      const drawer = document.getElementById('detailDrawer');
+      backdrop.classList.remove('opacity-0', 'pointer-events-none');
+      backdrop.classList.add('opacity-100');
+      drawer.classList.remove('translate-x-full');
+      document.body.classList.add('overflow-hidden');
+
+      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      state.selectedModelId = null;
+      const backdrop = document.getElementById('drawerBackdrop');
+      const drawer = document.getElementById('detailDrawer');
+      backdrop.classList.add('opacity-0', 'pointer-events-none');
+      backdrop.classList.remove('opacity-100');
+      drawer.classList.add('translate-x-full');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function renderDrawer(modelId) {
+      const model = MODELS.find(m => m.id === modelId);
+      if (!model) return;
+      const hw = getHardwareProfile();
+      const ctx = state.drawerCtx;
+
+      // Evaluate all 5 quantizations for matrix
+      const matrix = QUANTS.map(q => evaluateModelQuant(model, q, ctx, hw, state.useCaseFilter));
+
+      // Active quant for breakdown (user clicked row or auto-picked best)
+      const autoBest = evaluateModelBest(model, ctx, hw, state.useCaseFilter).best;
+      const activeEval = state.drawerQuantOverride
+        ? matrix.find(m => m.quant.id === state.drawerQuantOverride) || autoBest
+        : autoBest;
+
+      document.getElementById('drawerTitle').textContent = model.name;
+      const fitBadge = document.getElementById('drawerFitBadge');
+      fitBadge.textContent = `${activeEval.fitLevel} · ${activeEval.quant.label}`;
+      fitBadge.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${fitBadgeClass(activeEval.fitLevel)}`;
+
+      document.getElementById('drawerMeta').textContent =
+        `${model.family} · ${model.paramsB}B params${model.isMoE ? ` (${model.activeParamsB}B active MoE)` : ''} · Max ${fmtCtx(model.maxCtx)} ctx · ${model.useCase}`;
+
+      const ctxIdx = CONTEXT_STOPS.indexOf(ctx) >= 0 ? CONTEXT_STOPS.indexOf(ctx) : 2;
+      const totalBarDenom = Math.max(activeEval.poolAvail, activeEval.poolUsed, 0.1);
+      const wPct = Math.round((activeEval.mem.weightsGB / totalBarDenom) * 1000) / 10;
+      const kvPct = Math.round((activeEval.mem.kvCacheGB / totalBarDenom) * 1000) / 10;
+      const ohPct = Math.round((activeEval.mem.overheadGB / totalBarDenom) * 1000) / 10;
+
+      // Ollama & llama.cpp commands
+      const ollamaTag = activeEval.quant.id === 'Q4_K_M'
+        ? model.ollama
+        : `${model.ollama}-${activeEval.quant.id.toLowerCase()}`;
+      const ollamaCmd = `ollama run ${ollamaTag}`;
+      const llamaCmd = `llama-cli -hf ${model.hf}:${activeEval.quant.id} -c ${activeEval.mem.effectiveCtx}`;
+
+      // Storage alert banner inside drawer
+      let storageBanner = '';
+      if (activeEval.storageStatus === 'insufficient') {
+        storageBanner = `
+          <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+            <i data-lucide="alert-octagon" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>Insufficient disk space:</strong> Downloading <strong>${activeEval.downloadGB.toFixed(2)} GB</strong> (+ temp buffer) exceeds your <strong>${state.storageFreeGB} GB</strong> free space. Try a lower quantization or free up storage.
+            </div>
+          </div>`;
+      } else if (activeEval.storageStatus === 'tight') {
+        storageBanner = `
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>Storage is tight:</strong> Model download is <strong>${activeEval.downloadGB.toFixed(2)} GB</strong> out of <strong>${state.storageFreeGB} GB</strong> free. Cold-load estimate on ${state.storageType.toUpperCase()}: ~${activeEval.coldLoadSec}s.
+            </div>
+          </div>`;
+      } else if (state.storageType === 'hdd') {
+        storageBanner = `
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
+            <i data-lucide="hard-drive" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>Slow HDD load time:</strong> Enough space (${activeEval.downloadGB.toFixed(2)} / ${state.storageFreeGB} GB), but cold startup will take ~<strong>${activeEval.coldLoadSec}s</strong> on an HDD.
+            </div>
+          </div>`;
+      }
+
+      document.getElementById('drawerBody').innerHTML = `
+        ${storageBanner}
+
+        <!-- Context Window Slider -->
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Context Window</span>
+            <span class="font-mono-num text-xs font-bold text-indigo-600 dark:text-indigo-400">
+              ${fmtCtx(activeEval.mem.effectiveCtx)} tokens ${ctx > model.maxCtx ? `(capped at model max ${fmtCtx(model.maxCtx)})` : ''}
+            </span>
+          </div>
+          <input id="drawerCtxSlider" type="range" min="0" max="6" step="1" value="${ctxIdx}" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono-num text-slate-400">
+            ${CONTEXT_STOPS.map(s => `<span>${fmtCtx(s)}</span>`).join('')}
+          </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Est. Speed</div>
+            <div class="font-mono-num text-base font-bold mt-0.5">${activeEval.fitLevel === 'Too Tight' ? '—' : `${activeEval.estTps}`} <span class="text-[10px] font-normal text-slate-400">tok/s</span></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Run Mode</div>
+            <div class="text-base font-bold mt-0.5">${activeEval.runMode}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Score</div>
+            <div class="font-mono-num text-base font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">${activeEval.composite}<span class="text-[10px] font-normal text-slate-400">/100</span></div>
+          </div>
+        </div>
+
+        <!-- Memory Breakdown -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Memory Breakdown (${activeEval.quant.label})</h4>
+            <span class="font-mono-num text-xs font-semibold ${activeEval.utilization > 0.98 ? 'text-rose-500' : 'text-slate-700 dark:text-slate-200'}">
+              ${activeEval.mem.totalGB.toFixed(2)} / ${activeEval.poolAvail.toFixed(1)} GB (${Math.round(activeEval.utilization * 100)}%)
+            </span>
+          </div>
+
+          <div class="w-full h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
+            <div class="h-full bg-indigo-500 transition-all" style="width:${Math.min(100, wPct)}%" title="Model Weights"></div>
+            <div class="h-full bg-sky-400 transition-all" style="width:${Math.min(100, kvPct)}%" title="KV Cache"></div>
+            <div class="h-full bg-amber-400 transition-all" style="width:${Math.min(100, ohPct)}%" title="Runtime Overhead"></div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-indigo-500 shrink-0"></span>
+              <span class="text-slate-500 dark:text-slate-400">Weights:</span>
+              <strong class="font-mono-num">${activeEval.mem.weightsGB.toFixed(2)} GB</strong>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-sky-400 shrink-0"></span>
+              <span class="text-slate-500 dark:text-slate-400">KV Cache:</span>
+              <strong class="font-mono-num">${activeEval.mem.kvCacheGB.toFixed(2)} GB</strong>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-amber-400 shrink-0"></span>
+              <span class="text-slate-500 dark:text-slate-400">Overhead:</span>
+              <strong class="font-mono-num">${activeEval.mem.overheadGB.toFixed(2)} GB</strong>
+            </div>
+          </div>
+
+          <!-- 4-Dimension Score Breakdown -->
+          <div class="grid grid-cols-4 gap-2 pt-2">
+            ${[
+              { label: 'Quality', val: activeEval.qualityScore },
+              { label: 'Speed', val: activeEval.speedScore },
+              { label: 'Fit', val: activeEval.fitScore },
+              { label: 'Context', val: activeEval.ctxScore },
+            ].map(d => `
+              <div class="space-y-1">
+                <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>${d.label}</span><span class="font-mono-num font-semibold text-slate-700 dark:text-slate-200">${d.val}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-indigo-500/80 rounded-full" style="width:${d.val}%"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Quantization Compatibility Matrix -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Quantization Matrix</h4>
+            <span class="text-[10px] text-slate-400">Click row to preview</span>
+          </div>
+          <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 dark:bg-slate-950 text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th class="py-2 px-3">Quant</th>
+                  <th class="py-2 px-2">Req. Mem</th>
+                  <th class="py-2 px-2">Mode</th>
+                  <th class="py-2 px-2 text-right">Est. tok/s</th>
+                  <th class="py-2 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${matrix.map(row => {
+                  const selected = row.quant.id === activeEval.quant.id;
+                  return `
+                    <tr data-quant-id="${row.quant.id}" class="quant-row cursor-pointer transition ${selected ? 'bg-indigo-50 dark:bg-indigo-500/15' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}">
+                      <td class="py-2 px-3 font-mono-num font-semibold">${row.quant.label}</td>
+                      <td class="py-2 px-2 font-mono-num">${row.mem.totalGB.toFixed(1)} GB <span class="text-slate-400">(${Math.round(row.utilization * 100)}%)</span></td>
+                      <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${modeBadgeClass(row.runMode)}">${row.runMode}</span></td>
+                      <td class="py-2 px-2 text-right font-mono-num">${row.fitLevel === 'Too Tight' ? '—' : row.estTps}</td>
+                      <td class="py-2 px-3 text-right">
+                        <span class="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${fitBadgeClass(row.fitLevel)}">${row.fitLevel}</span>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            <strong>${activeEval.quant.label}:</strong> ${escapeHtml(activeEval.quant.desc)}. Download size ≈ ${activeEval.downloadGB.toFixed(2)} GB (cold load ~${activeEval.coldLoadSec}s on ${state.storageType.toUpperCase()}).
+          </p>
+        </div>
+
+        <!-- Copyable Run Commands -->
+        <div class="space-y-2.5">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Quick Run Commands</h4>
+
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Ollama</div>
+              <code class="font-mono text-xs break-all text-emerald-300">${escapeHtml(ollamaCmd)}</code>
+            </div>
+            <button type="button" data-copy="${escapeHtml(ollamaCmd)}" class="copy-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+            </button>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">llama.cpp</div>
+              <code class="font-mono text-xs break-all text-sky-300">${escapeHtml(llamaCmd)}</code>
+            </div>
+            <button type="button" data-copy="${escapeHtml(llamaCmd)}" class="copy-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Bind drawer internal controls
+      document.getElementById('drawerCtxSlider').addEventListener('input', (e) => {
+        state.drawerCtx = CONTEXT_STOPS[Number(e.target.value)] || 8192;
+        renderDrawer(modelId);
+        if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+      });
+
+      document.querySelectorAll('#drawerBody .quant-row').forEach(tr => {
+        tr.addEventListener('click', () => {
+          state.drawerQuantOverride = tr.dataset.quantId;
+          renderDrawer(modelId);
+          if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+        });
+      });
+
+      document.querySelectorAll('#drawerBody .copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copy, 'Command copied!'));
+      });
+    }
+
+    // =========================================================================
+    // 9. Theme & Event Wiring
+    // =========================================================================
+    function applySavedTheme() {
+      try {
+        const saved = localStorage.getItem('localfitllm-theme');
+        if (saved === 'light') document.documentElement.classList.remove('dark');
+        else if (saved === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    }
+
+    function init() {
+      applySavedTheme();
+      populateGpuSelect();
+
+      // Theme toggle
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem('localfitllm-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+      });
+
+      // Reset button
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        Object.assign(state, DEFAULT_STATE);
+        document.getElementById('gpuSelect').value = state.gpuId;
+        document.getElementById('customVramToggle').checked = false;
+        const vInput = document.getElementById('vramInput');
+        vInput.disabled = true;
+        vInput.value = 8;
+        document.getElementById('powerSelect').value = state.powerMode;
+        document.getElementById('cpuSelect').value = String(state.cpuCores);
+        document.getElementById('ramSelect').value = String(state.ramGB);
+        document.getElementById('storageTypeSelect').value = state.storageType;
+        document.getElementById('storageFreeInput').value = String(state.storageFreeGB);
+        document.getElementById('storageFreeLabel').textContent = `${state.storageFreeGB} GB`;
+        document.getElementById('globalCtxSlider').value = '2';
+        document.getElementById('globalCtxLabel').textContent = `${fmtCtx(state.globalCtx)} tokens`;
+        document.getElementById('searchInput').value = '';
+        document.getElementById('statusFilter').value = 'all';
+        document.getElementById('useCaseFilter').value = 'General';
+        document.getElementById('sizeFilter').value = 'all';
+        document.getElementById('sortSelect').value = 'score';
+        closeDrawer();
+        renderAll();
+        showToast('Hardware profile reset');
+      });
+
+      // GPU preset change
+      document.getElementById('gpuSelect').addEventListener('change', (e) => {
+        state.gpuId = e.target.value;
+        const preset = GPU_PRESETS.find(g => g.id === state.gpuId);
+        if (preset && preset.unified && preset.ramHint) {
+          state.ramGB = preset.ramHint;
+          const ramSel = document.getElementById('ramSelect');
+          if ([...ramSel.options].some(o => Number(o.value) === preset.ramHint)) {
+            ramSel.value = String(preset.ramHint);
+          }
+        }
+        if (!state.customVram && preset) {
+          document.getElementById('vramInput').value = String(preset.vram);
+        }
+        renderAll();
+      });
+
+      // Custom VRAM toggle & input
+      document.getElementById('customVramToggle').addEventListener('change', (e) => {
+        state.customVram = e.target.checked;
+        const vInput = document.getElementById('vramInput');
+        vInput.disabled = !state.customVram;
+        if (state.customVram) {
+          state.vramOverride = Number(vInput.value) || 0;
+          vInput.focus();
+        }
+        renderAll();
+      });
+      document.getElementById('vramInput').addEventListener('input', (e) => {
+        state.vramOverride = Math.max(0, Math.min(192, Number(e.target.value) || 0));
+        renderAll();
+      });
+
+      // Form factor buttons
+      document.querySelectorAll('.form-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.formFactor = btn.dataset.form;
+          renderAll();
+        });
+      });
+
+      // Hardware controls
+      document.getElementById('powerSelect').addEventListener('change', (e) => { state.powerMode = e.target.value; renderAll(); });
+      document.getElementById('cpuSelect').addEventListener('change', (e) => { state.cpuCores = Number(e.target.value); renderAll(); });
+      document.getElementById('ramSelect').addEventListener('change', (e) => { state.ramGB = Number(e.target.value); renderAll(); });
+      document.getElementById('storageTypeSelect').addEventListener('change', (e) => { state.storageType = e.target.value; renderAll(); });
+      document.getElementById('storageFreeInput').addEventListener('input', (e) => {
+        state.storageFreeGB = Number(e.target.value);
+        document.getElementById('storageFreeLabel').textContent = `${state.storageFreeGB} GB`;
+        renderAll();
+      });
+
+      // Global context slider
+      document.getElementById('globalCtxSlider').addEventListener('input', (e) => {
+        state.globalCtx = CONTEXT_STOPS[Number(e.target.value)] || 8192;
+        document.getElementById('globalCtxLabel').textContent = `${fmtCtx(state.globalCtx)} tokens`;
+        renderAll();
+      });
+
+      // Filter & search bar
+      document.getElementById('searchInput').addEventListener('input', (e) => { state.search = e.target.value; renderAll(); });
+      document.getElementById('statusFilter').addEventListener('change', (e) => { state.statusFilter = e.target.value; renderAll(); });
+      document.getElementById('useCaseFilter').addEventListener('change', (e) => { state.useCaseFilter = e.target.value; renderAll(); });
+      document.getElementById('sizeFilter').addEventListener('change', (e) => { state.sizeFilter = e.target.value; renderAll(); });
+      document.getElementById('sortSelect').addEventListener('change', (e) => { state.sortBy = e.target.value; renderAll(); });
+
+      // Event delegation for desktop table rows, mobile cards & suggestion cards
+      document.getElementById('modelTableBody').addEventListener('click', (e) => {
+        const row = e.target.closest('.model-row');
+        if (row && row.dataset.modelId) openDrawer(row.dataset.modelId);
+      });
+      document.getElementById('modelMobileList').addEventListener('click', (e) => {
+        const card = e.target.closest('.model-card');
+        if (card && card.dataset.modelId) openDrawer(card.dataset.modelId);
+      });
+      document.getElementById('suggestionsContent').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-model]');
+        if (btn && btn.dataset.openModel) openDrawer(btn.dataset.openModel);
+      });
+
+      // Drawer close controls
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.selectedModelId) closeDrawer();
+      });
+
+      // Initial render
+      renderAll();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
